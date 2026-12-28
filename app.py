@@ -12,13 +12,6 @@ from fastapi import FastAPI, File, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 
-import spaces
-
-@spaces.GPU
-def _noop():
-    return None
-
-
 @dataclass(frozen=True)
 class Settings:
     MAX_BYTES: int = int(os.environ.get("MAX_BYTES", 50 * 1048576))
