@@ -1,4 +1,4 @@
-<pre>
+
 ---
 title: Dix Media Converter
 emoji: 🎬
@@ -197,4 +197,3 @@ MIT
 ## Autor
 
 **Powered by Dix** — [github.com/eliac-d/dix-media-converter](https://github.com/eliac-d/dix-media-converter)
-</pre>
