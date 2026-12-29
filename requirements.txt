@@ -3,3 +3,6 @@ python-multipart>=0.0.9
 uvicorn[standard]>=0.30.0
 gradio>=5.0.0
 imageio-ffmpeg>=0.5.1
+huggingface_hub<1.0
+
+starlette<1.0

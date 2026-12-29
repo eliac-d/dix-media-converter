@@ -5,6 +5,8 @@ import shutil
 import tempfile
 from dataclasses import dataclass
 
+import os; os.environ["GRADIO_SSR_MODE"] = "False"
+import spaces
 import gradio as gr
 import imageio_ffmpeg
 import uvicorn
@@ -309,13 +311,44 @@ with gr.Blocks(title="Dix Media Converter") as demo:
         "- `POST /image-to-webp` — Imagen → WebP sticker\n"
         "- `POST /audio-to-ogg` — Audio → Ogg Opus\n"
         "- `POST /audio-to-mp3` — Audio → MP3\n\n"
-        "📖 Docs: [`/docs`](/docs) · UI: [`/ui`](/ui)\n"
+        "📖 Docs: [`/docs`](/api/docs)\n"
     )
 
 
-app = gr.mount_gradio_app(api, demo, path="/ui")
+@spaces.GPU
+def gpu_check():
+    return "ok"
 
 
-if __name__ == "__main__":
-    port = int(os.environ.get("PORT", os.environ.get("GRADIO_SERVER_PORT", 7860)))
-    uvicorn.run(app, host="0.0.0.0", port=port)
+with demo:
+    gr.Button("GPU").click(gpu_check, outputs=gr.Textbox())
+
+import io
+from urllib.parse import urlparse
+import httpx
+
+HOSTS = {"cdn.dixhub.one", "cdn.dix.lat"}
+
+@api.get("/video-to-mp3", tags=["audio"])
+async def ep_video_url_to_mp3(url: str):
+    u = urlparse(url)
+    if u.scheme != "https" or u.hostname not in HOSTS:
+        return JSONResponse({"error": "URL no permitida"}, 400)
+    data = bytearray()
+    async with httpx.AsyncClient(timeout=60) as client:
+        async with client.stream("GET", url) as r:
+            if r.status_code != 200:
+                return JSONResponse({"error": "No se pudo descargar"}, 400)
+            async for chunk in r.aiter_bytes():
+                data += chunk
+                if len(data) > 52428800:
+                    return JSONResponse({"error": "Máximo 50MB"}, 413)
+    post = next(x.endpoint for x in api.routes if getattr(x, "path", "") == "/video-to-mp3" and "POST" in x.methods)
+    return await post(file=UploadFile(file=io.BytesIO(data), filename="video.mp4"))
+
+
+demo.launch(prevent_thread_lock=True)
+
+from starlette.routing import Mount
+demo.app.router.routes.insert(0, Mount("/api", app=api))
+demo.block_thread()
